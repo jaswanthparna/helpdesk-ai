@@ -9,6 +9,7 @@ from src.helpdesk.database.models import AuditLog
 class AuditAction(StrEnum):
     LEAVE_READ = "leave:read"
     POLICY_READ = "policy:read"
+    PROFILE_READ = "profile:read"
 
 class AuditReason(StrEnum):
     OWN_RECORD = "own_record"
@@ -18,6 +19,8 @@ class AuditReason(StrEnum):
     INSUFFICIENT_PERMISSION = "insufficient_permission"
     INVALID_SESSION = "invalid_session"
     INVALID_TARGET = "invalid_target"
+
+    ACCESS_CHANGED = "access_changed"
 
 ALLOWED_REASONS = frozenset({
     AuditReason.OWN_RECORD,
