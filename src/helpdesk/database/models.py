@@ -9,13 +9,15 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    Index,
 )
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .connection import Base
 
-
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column
 # Department Model
 
 class Department(Base):
@@ -193,3 +195,131 @@ class LeaveBalance(Base):
     @property
     def remaining_days(self) -> int:
         return self.total_days - self.used_days
+
+
+    # Authentication Session Model
+
+class AuthSession(Base):
+
+    __tablename__ = "auth_sessions"
+
+    jti: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+    )
+
+    employee_id: Mapped[str] = mapped_column(
+        ForeignKey("employees.employee_id"),
+        index=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+
+class Permission(Base):
+    __tablename__ = "permissions"
+
+    code: Mapped[str] = mapped_column(
+        String(80),
+        primary_key=True,
+    )
+
+    description: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "roles.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+    permission_code: Mapped[str] = mapped_column(
+        ForeignKey(
+            "permissions.code",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+class AuditLog(Base):
+        __tablename__ = "audit_logs"
+
+        __table_args__ = (
+            CheckConstraint(
+                "outcome IN ('allowed', 'denied')",
+                name="ck_audit_logs_outcome",
+            ),
+            Index(
+                "ix_audit_logs_actor_created_at",
+                "actor_employee_id",
+                "created_at",
+            ),
+        )
+
+        id: Mapped[int] = mapped_column(
+            Integer,
+            primary_key=True,
+        )
+
+        event_id: Mapped[str] = mapped_column(
+            String(36),
+            unique=True,
+            nullable=False,
+        )
+
+        actor_employee_id: Mapped[str | None] = (
+            mapped_column(
+                String(40),
+                nullable=True,
+            )
+        )
+
+        target_employee_id: Mapped[str | None] = (
+            mapped_column(
+                String(40),
+                nullable=True,
+            )
+        )
+
+        action: Mapped[str] = mapped_column(
+            String(80),
+            nullable=False,
+        )
+
+        outcome: Mapped[str] = mapped_column(
+            String(20),
+            nullable=False,
+        )
+
+        reason: Mapped[str] = mapped_column(
+            String(80),
+            nullable=False,
+        )
+
+        created_at: Mapped[datetime] = mapped_column(
+            DateTime(timezone=True),
+            server_default=func.now(),
+            nullable=False,
+            index=True,
+        )

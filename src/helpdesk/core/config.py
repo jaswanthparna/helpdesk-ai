@@ -26,6 +26,14 @@ class Settings(BaseSettings):
 
     DEMO_MODE: bool = True
 
+    JWT_SECRET: SecretStr | None = None
+
+    JWT_ACCESS_TOKEN_MINUTES: int = Field(
+        default=30,
+        ge=1,
+        le=60,
+    )
+
     @property
     def database_url(self) -> URL:
         return URL.create(
