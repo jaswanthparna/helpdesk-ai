@@ -125,7 +125,7 @@ uv run streamlit run app.py
 
 | Check | Command | Needs |
 |---|---|---|
-| Unit tests | `uv run pytest tests/unit` | Nothing |
+| Unit tests | `uv run pytest tests/unit` | Only `.env` |
 | Integration tests | See below | Database |
 | The 10 questions | `uv run python -m evaluation.run_questions` | Database, Gemini |
 | Whole voice path | `uv run python -m evaluation.voice_check` | Database, Gemini settings |
