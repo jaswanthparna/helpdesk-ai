@@ -9,21 +9,17 @@ from src.helpdesk.agent.state import (
 
 CARRY_FORWARD_PATTERNS = [
 
-    r"can i carry forward my "
-    r"remaining (?:annual )?leaves?"
-    r"(?: days)?",
+    r"(?:can|could|may) i "
+    r"(?:carry (?:forward|over)|transfer|roll over) "
+    r"my (?:(?:remaining|unused|leftover|left over) )?"
+    r"(?:(?:annual|vacation) )?"
+    r"(?:leaves?|days|vacation)"
+    r"(?: (?:days|balance))?"
+    r"(?: (?:to|into) (?:the )?next (?:calendar )?year)?",
 
-    r"can i carry forward my "
-    r"unused (?:annual )?leaves?"
-    r"(?: days)?",
-
-    r"can i transfer my remaining "
-    r"(?:annual )?leave"
-    r"(?: days)? to next year",
-
-    r"how many of my remaining "
+    r"how many of my (?:remaining|unused) "
     r"(?:annual )?leave days "
-    r"can i carry forward",
+    r"can i carry (?:forward|over)",
 ]
 
 
@@ -136,6 +132,8 @@ def create_mixed_handler(
             answer=answer,
 
             citations=policy_result.citations,
+
+            sources=policy_result.sources,
 
             tools_used=(
                 employee_result.tools_used

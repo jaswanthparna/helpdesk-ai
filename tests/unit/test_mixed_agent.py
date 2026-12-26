@@ -231,9 +231,10 @@ def test_graph_output_protection():
         {"question": "Policy question"}
     )
 
-    assert (
-        result["response"].status
-        == "output_blocked"
+    assert result["response"].status == "supported"
+
+    assert result["response"].answer == (
+        "Email: [REDACTED_EMAIL]"
     )
 
 

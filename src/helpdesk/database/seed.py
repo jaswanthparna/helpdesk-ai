@@ -45,6 +45,10 @@ SPECIAL_EMPLOYEES = {
 
 YEAR = 2026
 
+# The same fictional balances are created for both years,
+# so the demo keeps working after the new year.
+YEARS = (YEAR, YEAR + 1)
+
 
 def seed_database() -> None:
 
@@ -172,30 +176,34 @@ def seed_database() -> None:
 
                 leave_type = leave_types[leave_name]
 
-                balance = session.scalar(
-                    select(LeaveBalance).where(
-                        LeaveBalance.employee_id == employee_id,
-                        LeaveBalance.leave_type_id == leave_type.id,
-                        LeaveBalance.year == YEAR,
-                    )
-                )
-
                 used_days = rng.randint(0, total_days // 2)
 
                 if employee_id == "E102" and leave_name == "annual":
                     used_days = 8
 
-                if balance is None:
+                for year in YEARS:
 
-                    session.add(
-                        LeaveBalance(
-                            employee_id=employee_id,
-                            leave_type_id=leave_type.id,
-                            year=YEAR,
-                            total_days=total_days,
-                            used_days=used_days,
+                    balance = session.scalar(
+                        select(LeaveBalance).where(
+                            LeaveBalance.employee_id
+                            == employee_id,
+                            LeaveBalance.leave_type_id
+                            == leave_type.id,
+                            LeaveBalance.year == year,
                         )
                     )
+
+                    if balance is None:
+
+                        session.add(
+                            LeaveBalance(
+                                employee_id=employee_id,
+                                leave_type_id=leave_type.id,
+                                year=year,
+                                total_days=total_days,
+                                used_days=used_days,
+                            )
+                        )
 
     print("Database seeding completed successfully!")
 

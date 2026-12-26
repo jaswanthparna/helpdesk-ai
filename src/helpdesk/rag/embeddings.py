@@ -47,7 +47,19 @@ class GeminiPolicyEmbeddings(Embeddings):
             )
 
         self.client = genai.Client(
-            api_key=api_key
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                # Milliseconds.
+                timeout=int(
+                    float(
+                        os.getenv(
+                            "GEMINI_EMBEDDING_TIMEOUT_SECONDS",
+                            "10",
+                        )
+                    )
+                    * 1000
+                ),
+            ),
         )
 
     def _embed(self, content: str) -> list[float]:

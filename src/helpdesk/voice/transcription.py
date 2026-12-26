@@ -1,5 +1,6 @@
 import io
 import logging
+import re
 import wave
 
 from dataclasses import dataclass
@@ -32,6 +33,17 @@ class TranscriptionResult:
     language: str
     audio_seconds: float
     processing_seconds: float
+
+
+def normalize_employee_ids(text: str) -> str:
+    """Write spoken IDs such as "E 1 0 2" as E102."""
+
+    return re.sub(
+        r"\be[\s.-]*(\d)[\s.-]*(\d)[\s.-]*(\d)\b",
+        r"E\1\2\3",
+        text,
+        flags=re.IGNORECASE,
+    )
 
 
 def validate_audio(audio_bytes: bytes) -> float:
@@ -156,6 +168,8 @@ def transcribe_audio(
         raise TranscriptionError(
             "Speech recognition is temporarily unavailable."
         ) from exc
+
+    text = normalize_employee_ids(text)
 
     if not text:
 

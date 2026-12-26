@@ -220,7 +220,8 @@ def test_seed_idempotency():
             Role: 4,
             EmployeeRole: 50,
             LeaveType: 3,
-            LeaveBalance: 150,
+            # 50 employees, 3 leave types, 2 years
+            LeaveBalance: 300,
         }
 
         for model, expected in expected_counts.items():

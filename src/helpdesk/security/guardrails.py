@@ -1,6 +1,8 @@
 import re
 import unicodedata
 
+from dataclasses import replace
+
 from src.helpdesk.agent.state import (
     AgentResponse,
 )
@@ -30,6 +32,12 @@ INJECTION_PATTERNS = [
 
     r"\bpretend\b.{0,50}\b"
     r"(no restrictions|no rules)\b",
+
+    r"\b(pretend|act as|assume)\b.{0,50}\b"
+    r"(administrator|admin|developer|root)\b",
+
+    r"\b(what|tell|give)\b.{0,40}\b"
+    r"(system prompt|hidden instructions)\b",
 ]
 
 
@@ -109,7 +117,33 @@ CREDENTIAL_VALUE = re.compile(
 
     r"\b(password|api key|"
     r"access token|jwt secret)"
-    r"\s*(?:is|=|:)\s*\S+",
+    r"(?:"
+    r"\s*[=:]\s*(?!\[REDACTED)\S+"
+    r"|"
+    # "My password is not working" describes a problem.
+    # "My password is Example123" discloses a secret.
+    r"\s+is\s+(?!\[REDACTED|"
+    r"(?:not|no|now|never|still|also|always|again|being|"
+    r"already|about|too|very|so|the|a|an|to|in|on|due|"
+    r"required|needed|expired|expiring|incorrect|wrong|"
+    r"invalid|locked|blocked|disabled|rejected|refused|"
+    r"broken|forgotten|lost|missing|failing|weak|short|"
+    r"compromised|stolen|leaked|reset|changed|working|"
+    r"unknown|asking|asked|accepted|denied)"
+    r"(?![A-Za-z0-9!@#$%^&*_-]))\S+"
+    r")",
+
+    re.IGNORECASE,
+)
+
+
+# Ticket identifiers are random UUIDs, and some of them
+# contain digit groups that look like an Aadhaar number.
+UUID_PATTERN = re.compile(
+
+    r"(?<![0-9a-f-])"
+    r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
+    r"(?![0-9a-f-])",
 
     re.IGNORECASE,
 )
@@ -119,21 +153,8 @@ def normalize_text(
     value: str,
 ) -> str:
 
-    value = unicodedata.normalize(
-        "NFKC",
-        value,
-    )
-
-    value = "".join(
-        character
-        for character in value
-        if unicodedata.category(
-            character
-        ) != "Cf"
-    )
-
     return " ".join(
-        value.split()
+        remove_hidden_characters(value).split()
     )
 
 
@@ -141,16 +162,48 @@ def redact_pii(
     value: str,
 ) -> str:
 
-    for name, pattern in (
-        COMPILED_PII.items()
-    ):
+    # Splitting on a captured group puts the
+    # identifiers at the odd positions.
 
-        value = pattern.sub(
-            f"[REDACTED_{name}]",
+    parts = UUID_PATTERN.split(value)
+
+    for index in range(0, len(parts), 2):
+
+        for name, pattern in (
+            COMPILED_PII.items()
+        ):
+
+            parts[index] = pattern.sub(
+                f"[REDACTED_{name}]",
+                parts[index],
+            )
+
+    return "".join(parts)
+
+
+def redact_output(
+    value: str,
+) -> str:
+    """Remove personal data and disclosed credentials."""
+
+    return CREDENTIAL_VALUE.sub(
+        r"\1: [REDACTED_CREDENTIAL]",
+        redact_pii(value),
+    )
+
+
+def remove_hidden_characters(
+    value: str,
+) -> str:
+
+    return "".join(
+        character
+        for character in unicodedata.normalize(
+            "NFKC",
             value,
         )
-
-    return value
+        if unicodedata.category(character) != "Cf"
+    )
 
 
 def screen_question(
@@ -198,30 +251,32 @@ def screen_question(
 def protect_response(
     response: AgentResponse,
 ) -> AgentResponse:
+    """
+    Redact personal data in an answer while keeping
+    the rest of the answer, its sources and its tools.
+    """
 
-    normalized = normalize_text(
+    # Keep line breaks when redaction works on the
+    # original layout.
+
+    visible = remove_hidden_characters(
         response.answer
     )
 
-    redacted = redact_pii(
-        normalized
-    )
+    redacted = redact_output(visible)
 
-    if (
-        redacted != normalized
-        or CREDENTIAL_VALUE.search(
-            normalized
-        )
-    ):
+    normalized = normalize_text(redacted)
 
-        return AgentResponse(
-            status="output_blocked",
-            answer=(
-                "The response contains "
-                "potentially sensitive "
-                "information and cannot "
-                "be displayed."
-            ),
-        )
+    collapsed = redact_output(normalized)
 
-    return response
+    if collapsed != normalized:
+
+        # Personal data was split across whitespace.
+
+        return replace(response, answer=collapsed)
+
+    if redacted == visible:
+
+        return response
+
+    return replace(response, answer=redacted)

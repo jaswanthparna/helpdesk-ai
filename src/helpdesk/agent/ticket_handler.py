@@ -33,13 +33,30 @@ LIST_PATTERNS = (
 
 CREATE_PATTERN = re.compile(
 
-    r"^(?:please\s+)?"
-    r"(?:create|raise|open|submit|file)\s+"
+    r"^(?:"
+    r"(?:please\s+|"
+    r"(?:can|could|would)\s+you\s+(?:please\s+)?|"
+    r"i\s+(?:want|need|would\s+like)\s+(?:you\s+)?to\s+)?"
+    r"(?:create|raise|open|submit|file|log)\s+(?:me\s+)?"
+    r"|i\s+(?:need|want)\s+"
+    r")"
     r"(?:an?\s+)?"
-    r"(?:(?:it|hr|support|helpdesk)\s+)?"
+    r"(?:(?P<priority>urgent|critical|high|medium|low)"
+    r"(?:[\s-]+priority)?\s+)?"
+    r"(?:(?P<category>it|hr|support|helpdesk)\s+)?"
+    r"(?:support\s+)?"
     r"ticket\b"
-    r"(?:\s+(?:for|about|regarding))?"
-    r"\s*(.*)$",
+    r"(?:\s+(?:for|about|regarding|because|saying|that)\b)?"
+    r"[\s:,-]*(?P<issue>.*)$",
+
+    re.IGNORECASE,
+)
+
+
+MANAGE_PATTERN = re.compile(
+
+    r"\b(?:confirm|cancel|close|delete|update|"
+    r"reopen|assign|status)\b",
 
     re.IGNORECASE,
 )
@@ -50,7 +67,8 @@ IT_PATTERN = re.compile(
     r"\b(?:laptop|computer|desktop|monitor|"
     r"keyboard|mouse|screen|vpn|network|"
     r"internet|printer|software|hardware|"
-    r"wifi|wi-fi|password|access)\b",
+    r"wifi|wi-fi|password|access|email|outlook|mfa|"
+    r"headset|battery|charger|server|account|login)\b",
 
     re.IGNORECASE,
 )
@@ -154,11 +172,20 @@ def extract_ticket_fields(
 
     if match:
 
-        issue = match.group(1).strip()
+        issue = match.group("issue").strip()
 
     elif INCIDENT_PATTERN.fullmatch(
         normalized
     ):
+
+        issue = normalized
+
+    elif not MANAGE_PATTERN.search(normalized):
+
+        # The router recognized a support request in the
+        # employee's own words. The department check below
+        # still applies, and nothing is submitted without
+        # the employee's confirmation.
 
         issue = normalized
 
@@ -184,22 +211,29 @@ def extract_ticket_fields(
 
     # Explicitly requested department.
 
-    explicit_category = re.match(
-
-        r"^(?:please\s+)?"
-        r"(?:create|raise|open|submit|file)\s+"
-        r"(?:an?\s+)?(it|hr)\s+ticket\b",
-
-        normalized,
-
-        flags=re.IGNORECASE,
+    explicit_category = (
+        match.group("category")
+        if match
+        else None
     )
+
+    if (explicit_category or "").lower() not in {"it", "hr"}:
+
+        explicit_category = None
+
+    priority = (
+        (match.group("priority") if match else None)
+        or "medium"
+    ).lower()
+
+    if priority == "urgent":
+
+        priority = "high"
 
     if explicit_category:
 
         category = (
-            explicit_category.group(1)
-            .lower()
+            explicit_category.lower()
         )
 
     elif is_it and not is_hr:
@@ -231,7 +265,7 @@ def extract_ticket_fields(
 
         "category": category,
 
-        "priority": "medium",
+        "priority": priority,
     }
 
 

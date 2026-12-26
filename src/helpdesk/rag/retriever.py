@@ -1,3 +1,4 @@
+import logging
 import re
 
 from dataclasses import dataclass
@@ -30,6 +31,8 @@ SearchMode = Literal[
     "sparse",
     "hybrid",
 ]
+
+logger = logging.getLogger(__name__)
 
 RRF_K = 60
 
@@ -440,27 +443,43 @@ def retrieve_policies(
         "sparse", "hybrid"
     }
 
+    # Sparse-only mode does not call
+    # the Gemini embedding API.
+
+    vector_parameter = None
+
     if run_dense:
 
-        query_vector = embeddings.embed_query(
-            question
-        )
+        try:
 
-        validate_vector(
-            query_vector,
-            embeddings.dimension,
-        )
+            query_vector = embeddings.embed_query(
+                question
+            )
 
-        vector_parameter = str(
-            query_vector
-        )
+            validate_vector(
+                query_vector,
+                embeddings.dimension,
+            )
 
-    else:
+            vector_parameter = str(
+                query_vector
+            )
 
-        # Sparse-only mode does not call
-        # the Gemini embedding API.
+        except Exception as exc:
 
-        vector_parameter = None
+            if mode != "hybrid":
+                raise
+
+            # Keyword search still works when the
+            # embedding API is unavailable.
+
+            logger.warning(
+                "Query embedding failed, using keyword "
+                "search only: error_type=%s",
+                type(exc).__name__,
+            )
+
+            run_dense = False
 
     keyword_query = build_keyword_query(
         question

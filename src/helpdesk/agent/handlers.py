@@ -2,6 +2,9 @@ import asyncio
 import re
 
 from collections.abc import Callable
+from datetime import datetime, timezone
+
+from fastmcp.exceptions import ToolError
 
 from src.helpdesk.agent.state import (
     AgentResponse,
@@ -14,6 +17,52 @@ from src.helpdesk.mcp.client import (
 from src.helpdesk.rag.pipeline import (
     ask_policy_question,
 )
+
+OTHER_PERSON_PATTERN = re.compile(
+
+    # "my manager", "my colleague"
+    r"\bmy (?:\w+ )?(?:manager|boss|colleague|coworker|"
+    r"co-worker|teammate|friend|team|report|lead)\b"
+
+    # "Rahul's", but not "what's" or "today's"
+    r"|\b(?!(?:what|how|it|that|there|here|let|who|when|"
+    r"today|year|month|company)[\'\u2019]s\b)"
+    r"[a-z]+[\'\u2019]s\b",
+
+    re.IGNORECASE,
+)
+
+OWN_RECORD_PATTERN = re.compile(
+
+    r"\b(my|mine|i|i[\'\u2019](?:ve|m|d|ll))\b",
+
+    re.IGNORECASE,
+)
+
+
+def requested_years(
+    text: str,
+) -> set[int]:
+
+    years = {
+        int(value)
+        for value in re.findall(
+            r"\b(20\d{2})\b",
+            text,
+        )
+    }
+
+    current = datetime.now(timezone.utc).year
+
+    # "Carry leave to next year" asks about this year's
+    # balance, so only "last year" is interpreted.
+
+    if re.search(r"\b(last|previous) year\b", text):
+
+        years.add(current - 1)
+
+    return years
+
 
 ALLOWED_TOOLS = {
 
@@ -137,6 +186,16 @@ def create_policy_handler(
                 for citation
                 in result.citations
             ),
+
+            # In the same order as the citations.
+            sources=tuple(
+                f"{citation.policy_title} "
+                f"v{citation.version_number}, "
+                f"section "
+                f"{citation.section_title.split(' > ')[-1]}"
+                for citation
+                in result.citations
+            ),
         )
 
     return handler
@@ -155,9 +214,10 @@ def create_employee_handler(
         return AgentResponse(
             status="clarification_required",
             answer=(
-                "Please specify the employee "
-                "profile or leave balance "
-                "you want to check."
+                "Please say whether you want a "
+                "profile or a leave balance. For "
+                "another employee, use their "
+                "employee ID, for example E102."
             ),
         )
 
@@ -190,10 +250,14 @@ def create_employee_handler(
 
                 return clarify()
 
-        elif re.search(
-            r"\b(my|me|i|mine)\b",
-            text,
-        ):
+        elif OTHER_PERSON_PATTERN.search(text):
+
+            # Never answer a question about another
+            # person with the caller's own record.
+
+            return clarify()
+
+        elif OWN_RECORD_PATTERN.search(text):
 
             target = employee_id
 
@@ -226,6 +290,14 @@ def create_employee_handler(
         ):
 
             return clarify()
+
+        years = requested_years(text)
+
+        if len(years) > 1:
+
+            return clarify()
+
+        year = next(iter(years), None)
 
         try:
 
@@ -297,6 +369,10 @@ def create_employee_handler(
                         "employee_id": target,
                     }
 
+                if year is not None:
+
+                    arguments["year"] = year
+
                 data = tool_caller(
                     access_token,
                     tool,
@@ -310,6 +386,15 @@ def create_employee_handler(
 
                     raise ValueError(
                         "Employee identity mismatch."
+                    )
+
+                if (
+                    year is not None
+                    and data.get("year") != year
+                ):
+
+                    raise ValueError(
+                        "Leave year mismatch."
                     )
 
                 balances = data["balances"]
@@ -411,6 +496,11 @@ def create_employee_handler(
                 answer = "\n".join(
                     [
                         f"Employee: {target}",
+                        *(
+                            [f"Year: {year}"]
+                            if year is not None
+                            else []
+                        ),
                         *lines,
                     ]
                 )
@@ -419,6 +509,31 @@ def create_employee_handler(
                 status="supported",
                 answer=answer,
                 tools_used=(tool,),
+            )
+
+        except ToolError as exc:
+
+            # The MCP server only sends fixed,
+            # sanitized messages.
+
+            if str(exc).startswith("Access denied"):
+
+                return AgentResponse(
+                    status="access_denied",
+                    answer=(
+                        "Access denied. You can only "
+                        "view employee records that "
+                        "your role allows."
+                    ),
+                    tools_used=(tool,),
+                )
+
+            return AgentResponse(
+                status="service_error",
+                answer=(
+                    "The employee records service "
+                    "is temporarily unavailable."
+                ),
             )
 
         except Exception:

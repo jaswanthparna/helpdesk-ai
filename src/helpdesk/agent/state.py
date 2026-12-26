@@ -30,6 +30,9 @@ class AgentResponse:
 
     ticket_draft: TicketPreview | None = None
 
+    # Readable policy names for the cited passages.
+    sources: tuple[str, ...] = ()
+
 
 class HelpdeskState(TypedDict, total=False):
 
