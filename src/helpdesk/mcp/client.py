@@ -8,14 +8,15 @@ from fastmcp.client.transports import (
     StdioTransport,
 )
 
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-def create_mcp_client(
+
+def build_mcp_connection(
     access_token: str,
-) -> Client:
+) -> dict:
     """
-    Launch a local MCP server for a single
-    authenticated employee session.
+    Build shared configuration for our MCP clients.
     """
 
     configuration_names = (
@@ -43,14 +44,35 @@ def create_mcp_client(
         "FASTMCP_ENABLE_RICH_TRACEBACKS"
     ] = "false"
 
-    transport = StdioTransport(
-        command=sys.executable,
-        args=[
+    child_env[
+        "FASTMCP_MASK_ERROR_DETAILS"
+    ] = "true"
+
+    return {
+        "transport": "stdio",
+        "command": sys.executable,
+        "args": [
             "-m",
             "src.helpdesk.mcp.server",
         ],
-        cwd=str(PROJECT_ROOT),
-        env=child_env,
+        "cwd": str(PROJECT_ROOT),
+        "env": child_env,
+    }
+
+
+def create_mcp_client(
+    access_token: str,
+) -> Client:
+
+    connection = build_mcp_connection(
+        access_token
+    )
+
+    transport = StdioTransport(
+        command=connection["command"],
+        args=connection["args"],
+        cwd=connection["cwd"],
+        env=connection["env"],
         keep_alive=False,
     )
 

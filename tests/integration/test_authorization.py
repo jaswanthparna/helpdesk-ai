@@ -1230,3 +1230,466 @@ def test_mcp_real_stdio_transport(
             )
 
     asyncio.run(run_test())
+
+# ==============================================
+# Authenticated ticket MCP integration tests
+# ==============================================
+
+from src.helpdesk.database.models import (
+    TicketDraft,
+    SupportTicket,
+)
+
+from src.helpdesk.mcp.ticket_client import (
+    discover_ticket_tools,
+    call_ticket_agent_tool,
+    submit_ticket_decision,
+    TicketMCPError,
+)
+
+
+def remove_test_ticket_records(
+    employee_ids: list[str],
+) -> None:
+
+    """
+    Remove only tickets belonging to employees
+    created by the current integration test.
+    """
+
+    with SessionLocal.begin() as db:
+
+        database_name = db.scalar(
+            select(func.current_database())
+        )
+
+        if database_name != "helpdesk_test":
+
+            raise RuntimeError(
+                "Test database required."
+            )
+
+        draft_ids = db.scalars(
+
+            select(TicketDraft.draft_id)
+
+            .where(
+                TicketDraft.employee_id.in_(
+                    employee_ids
+                )
+            )
+
+        ).all()
+
+        if draft_ids:
+
+            db.execute(
+
+                delete(SupportTicket)
+
+                .where(
+                    SupportTicket.draft_id.in_(
+                        draft_ids
+                    )
+                )
+            )
+
+            db.execute(
+
+                delete(TicketDraft)
+
+                .where(
+                    TicketDraft.draft_id.in_(
+                        draft_ids
+                    )
+                )
+            )
+
+
+def create_mcp_test_draft(
+    access_token: str,
+) -> dict:
+
+    return call_ticket_agent_tool(
+
+        access_token=access_token,
+
+        tool_name="create_ticket_draft",
+
+        arguments={
+
+            "title": "MCP integration test",
+
+            "description": (
+                "Company laptop requires inspection."
+            ),
+
+            "category": "it",
+
+            "priority": "medium",
+        },
+    )
+
+
+def test_ticket_mcp_real_authenticated_workflow(
+    employee_factory,
+):
+
+    employee_id = employee_factory(
+        "employee"
+    )
+
+    token = login_employee(
+        employee_id,
+        TEST_PASSWORD,
+    )
+
+    try:
+
+        draft = create_mcp_test_draft(
+            token
+        )
+
+        assert draft["employee_id"] == employee_id
+
+        assert draft["status"] == "pending"
+
+        ticket = submit_ticket_decision(
+
+            access_token=token,
+
+            draft_id=draft["draft_id"],
+
+            decision="confirm",
+        )
+
+        assert ticket["status"] == "open"
+
+        assert ticket["employee_id"] == employee_id
+
+        repeated = submit_ticket_decision(
+
+            access_token=token,
+
+            draft_id=draft["draft_id"],
+
+            decision="confirm",
+        )
+
+        assert (
+
+            repeated["ticket_id"]
+
+            == ticket["ticket_id"]
+        )
+
+        records = call_ticket_agent_tool(
+
+            access_token=token,
+
+            tool_name="list_my_tickets",
+        )
+
+        assert any(
+
+            record["ticket_id"]
+            == ticket["ticket_id"]
+
+            for record in records["tickets"]
+        )
+
+        with SessionLocal() as db:
+
+            count = db.scalar(
+
+                select(func.count())
+
+                .select_from(SupportTicket)
+
+                .where(
+                    SupportTicket.draft_id
+                    == draft["draft_id"]
+                )
+            )
+
+        assert count == 1
+
+    finally:
+
+        try:
+
+            logout_employee(token)
+
+        finally:
+
+            remove_test_ticket_records(
+                [employee_id]
+            )
+
+
+def test_ticket_mcp_actual_tool_isolation(
+    employee_factory,
+):
+
+    employee_id = employee_factory(
+        "employee"
+    )
+
+    token = login_employee(
+        employee_id,
+        TEST_PASSWORD,
+    )
+
+    try:
+
+        agent_tools = asyncio.run(
+
+            discover_ticket_tools(
+                token,
+                mode="agent",
+            )
+        )
+
+        approval_tools = asyncio.run(
+
+            discover_ticket_tools(
+                token,
+                mode="approval",
+            )
+        )
+
+        assert set(agent_tools) == {
+
+            "create_ticket_draft",
+
+            "list_my_tickets",
+        }
+
+        assert set(approval_tools) == {
+
+            "confirm_ticket",
+
+            "cancel_ticket_draft",
+        }
+
+        assert not (
+
+            set(agent_tools)
+
+            & set(approval_tools)
+        )
+
+        draft = create_mcp_test_draft(
+            token
+        )
+
+        with pytest.raises(TicketMCPError):
+
+            call_ticket_agent_tool(
+
+                access_token=token,
+
+                tool_name="confirm_ticket",
+
+                arguments={
+
+                    "draft_id": draft["draft_id"],
+                },
+            )
+
+        # Confirm that the blocked operation
+        # did not change the database.
+
+        with SessionLocal() as db:
+
+            record = db.get(
+                TicketDraft,
+                draft["draft_id"],
+            )
+
+            assert record.status == "pending"
+
+            count = db.scalar(
+
+                select(func.count())
+
+                .select_from(SupportTicket)
+
+                .where(
+                    SupportTicket.draft_id
+                    == draft["draft_id"]
+                )
+            )
+
+            assert count == 0
+
+    finally:
+
+        try:
+
+            logout_employee(token)
+
+        finally:
+
+            remove_test_ticket_records(
+                [employee_id]
+            )
+
+
+def test_ticket_mcp_cross_employee_access(
+    employee_factory,
+):
+
+    owner_id = employee_factory(
+        "employee"
+    )
+
+    other_id = employee_factory(
+        "employee"
+    )
+
+    owner_token = login_employee(
+        owner_id,
+        TEST_PASSWORD,
+    )
+
+    other_token = login_employee(
+        other_id,
+        TEST_PASSWORD,
+    )
+
+    try:
+
+        draft = create_mcp_test_draft(
+            owner_token
+        )
+
+        with pytest.raises(TicketMCPError):
+
+            submit_ticket_decision(
+
+                access_token=other_token,
+
+                draft_id=draft["draft_id"],
+
+                decision="confirm",
+            )
+
+        with SessionLocal() as db:
+
+            record = db.get(
+                TicketDraft,
+                draft["draft_id"],
+            )
+
+            assert record.status == "pending"
+
+        ticket = submit_ticket_decision(
+
+            access_token=owner_token,
+
+            draft_id=draft["draft_id"],
+
+            decision="confirm",
+        )
+
+        other_records = call_ticket_agent_tool(
+
+            access_token=other_token,
+
+            tool_name="list_my_tickets",
+        )
+
+        assert all(
+
+            record["ticket_id"]
+            != ticket["ticket_id"]
+
+            for record in other_records["tickets"]
+        )
+
+    finally:
+
+        try:
+
+            logout_employee(owner_token)
+
+        finally:
+
+            try:
+
+                logout_employee(other_token)
+
+            finally:
+
+                remove_test_ticket_records(
+                    [owner_id, other_id]
+                )
+
+
+def test_ticket_mcp_revoked_session(
+    employee_factory,
+):
+
+    employee_id = employee_factory(
+        "employee"
+    )
+
+    token = login_employee(
+        employee_id,
+        TEST_PASSWORD,
+    )
+
+    try:
+
+        draft = create_mcp_test_draft(
+            token
+        )
+
+        logout_employee(token)
+
+        with pytest.raises(TicketMCPError):
+
+            submit_ticket_decision(
+
+                access_token=token,
+
+                draft_id=draft["draft_id"],
+
+                decision="confirm",
+            )
+
+        with SessionLocal() as db:
+
+            record = db.get(
+                TicketDraft,
+                draft["draft_id"],
+            )
+
+            assert record.status == "pending"
+
+            count = db.scalar(
+
+                select(func.count())
+
+                .select_from(SupportTicket)
+
+                .where(
+                    SupportTicket.draft_id
+                    == draft["draft_id"]
+                )
+            )
+
+            assert count == 0
+
+    finally:
+
+        try:
+
+            logout_employee(token)
+
+        finally:
+
+            remove_test_ticket_records(
+                [employee_id]
+            )

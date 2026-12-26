@@ -1,0 +1,56 @@
+[
+  {
+    "policy_code": "HR-LEAVE",
+    "category": "hr",
+    "title": "Annual Leave Policy",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "annual_leave.md",
+    "required_permission": "policy:read"
+  },
+  {
+    "policy_code": "HR-WFH",
+    "category": "hr",
+    "title": "Remote Work Policy",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "remote_work.md",
+    "required_permission": "policy:read"
+  },
+  {
+    "policy_code": "HR-EXPENSE",
+    "category": "hr",
+    "title": "Expense Reimbursement Policy",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "reimbursement.md",
+    "required_permission": "policy:read"
+  },
+  {
+    "policy_code": "HR-CONDUCT",
+    "category": "hr",
+    "title": "Employee Code of Conduct",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "code_of_conduct.md",
+    "required_permission": "policy:read"
+  },
+  {
+    "policy_code": "IT-VPN",
+    "category": "it",
+    "title": "IT Access and VPN Policy",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "vpn_access.md",
+    "required_permission": "policy:read"
+  },
+  {
+    "policy_code": "IT-ASSETS",
+    "category": "it",
+    "title": "IT Asset and Support Policy",
+    "version_number": 1,
+    "effective_date": "2026-01-01",
+    "source_path": "it_assets.md",
+    "required_permission": "policy:read"
+  }
+]
