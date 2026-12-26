@@ -1,4 +1,5 @@
 import json
+import logging
 
 from typing import Literal
 
@@ -8,6 +9,9 @@ from langchain_core.messages import (
     SystemMessage,
     HumanMessage,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 Intent = Literal[
@@ -143,6 +147,11 @@ def classify_intent(
 
         return decision.intent
 
-    except Exception:
+    except Exception as exc:
+
+        logger.warning(
+            "Intent classification failed: error_type=%s",
+            type(exc).__name__,
+        )
 
         return "router_error"

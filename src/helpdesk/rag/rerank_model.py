@@ -2,11 +2,8 @@ import os
 
 from dotenv import load_dotenv
 
-from langchain_google_genai import (
-    ChatGoogleGenerativeAI,
-)
-
 from src.helpdesk.agent.model import (
+    build_model,
     read_timeout,
 )
 
@@ -19,7 +16,7 @@ SUPPORTED_THINKING_LEVELS = {
 }
 
 
-def create_rerank_model() -> ChatGoogleGenerativeAI:
+def create_rerank_model():
 
     load_dotenv()
 
@@ -56,13 +53,12 @@ def create_rerank_model() -> ChatGoogleGenerativeAI:
             "Invalid reranking thinking level."
         )
 
-    return ChatGoogleGenerativeAI(
-        model=model_name,
+    return build_model(
+        model_name,
         google_api_key=api_key,
-        vertexai=False,
         thinking_level=thinking_level,
         timeout=read_timeout(
-            "GEMINI_RERANK_TIMEOUT_SECONDS"
+            "GEMINI_RERANK_TIMEOUT_SECONDS",
+            15.0,
         ),
-        max_retries=1,
     )

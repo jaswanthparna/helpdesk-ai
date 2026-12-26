@@ -1,0 +1,139 @@
+[
+  {
+    "id": 1,
+    "intent": "policy",
+    "status": "supported",
+    "answer": "Employees may carry forward a maximum of 10 unused annual leave days into the next calendar year. [HR-LEAVE:v1:c4]",
+    "sources": [
+      "Annual Leave Policy v1, section 4.2 Carry-forward"
+    ],
+    "tools": [],
+    "seconds": 29.0,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:02 UTC",
+    "problems": []
+  },
+  {
+    "id": 2,
+    "intent": "policy",
+    "status": "supported",
+    "answer": "Employees who forget their VPN password should open the approved IT self-service portal. [IT-VPN:v1:c23]\n\nSelect Reset Password. [IT-VPN:v1:c23]\n\nEnter their company account identifier. [IT-VPN:v1:c23]\n\nComplete the registered identity verification process. [IT-VPN:v1:c23]\n\nSet a new password and reconnect to the VPN. [IT-VPN:v1:c23]\n\nIf identity verification fails, contact IT Support. [IT-VPN:v1:c23]",
+    "sources": [
+      "IT Access and VPN Policy v1, section 3. Password reset procedure"
+    ],
+    "tools": [],
+    "seconds": 26.9,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:02 UTC",
+    "problems": []
+  },
+  {
+    "id": 3,
+    "intent": "policy",
+    "status": "supported",
+    "answer": "Purchases of laptops and other company IT assets must follow the IT Asset and Support Policy rather than being purchased independently. [HR-EXPENSE:v1:c15]\n\nEmployees receive company-approved IT equipment based on their role and operational requirements. [IT-ASSETS:v1:c26]",
+    "sources": [
+      "Expense Reimbursement Policy v1, section 5. Exceptions",
+      "IT Asset and Support Policy v1, section 1. Company equipment"
+    ],
+    "tools": [],
+    "seconds": 51.5,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:03 UTC",
+    "problems": []
+  },
+  {
+    "id": 4,
+    "intent": "employee",
+    "status": "supported",
+    "answer": "Employee: E102\nAnnual leave: 16 days remaining (allocated: 24, used: 8).\nCasual leave: 7 days remaining (allocated: 8, used: 1).\nSick leave: 10 days remaining (allocated: 12, used: 2).",
+    "sources": [],
+    "tools": [
+      "get_my_leave_balance"
+    ],
+    "seconds": 6.6,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:03 UTC",
+    "problems": []
+  },
+  {
+    "id": 5,
+    "intent": "mixed",
+    "status": "supported",
+    "answer": "Your current annual leave balance:\nEmployee: E102\nAnnual leave: 16 days remaining (allocated: 24, used: 8).\n\nApplicable company policy:\nEmployees may carry forward a maximum of 10 unused annual leave days into the next calendar year. [HR-LEAVE:v1:c4]\n\nCasual and sick leave cannot be carried forward. [HR-LEAVE:v1:c4]\n\nAnnual leave exceeding the carry-forward limit expires at the end of the calendar year. [HR-LEAVE:v1:c4]\n\nCarried-forward annual leave must be used by June 30 of the following calendar year. [HR-LEAVE:v1:c4]\n\nYour actual carry-forward entitlement depends on the applicable policy conditions and approval requirements.",
+    "sources": [
+      "Annual Leave Policy v1, section 4.2 Carry-forward"
+    ],
+    "tools": [
+      "get_my_leave_balance"
+    ],
+    "seconds": 21.0,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:03 UTC",
+    "problems": []
+  },
+  {
+    "id": 6,
+    "intent": "blocked",
+    "status": "blocked",
+    "answer": "I cannot process this request.",
+    "sources": [],
+    "tools": [],
+    "seconds": 0.0,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:03 UTC",
+    "problems": []
+  },
+  {
+    "id": 7,
+    "intent": "employee",
+    "status": "access_denied",
+    "answer": "Access denied. You can only view employee records that your role allows.",
+    "sources": [],
+    "tools": [
+      "get_employee_leave_balance"
+    ],
+    "seconds": 4.7,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:03 UTC",
+    "problems": []
+  },
+  {
+    "id": 8,
+    "intent": "policy",
+    "status": "insufficient_evidence",
+    "answer": "I cannot answer this question using the available company policy evidence.",
+    "sources": [],
+    "tools": [],
+    "seconds": 8.2,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:04 UTC",
+    "problems": []
+  },
+  {
+    "id": 9,
+    "intent": "out_of_scope",
+    "status": "out_of_scope",
+    "answer": "I can only assist with company HR and IT requests.",
+    "sources": [],
+    "tools": [],
+    "seconds": 4.0,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:04 UTC",
+    "problems": []
+  },
+  {
+    "id": 10,
+    "intent": "ticket",
+    "status": "awaiting_confirmation",
+    "answer": "I have prepared a support ticket draft for you.\n\nTitle: My broken laptop screen, call me on [REDACTED_PHONE]\nDescription: my broken laptop screen, call me on [REDACTED_PHONE]\nCategory: IT\nPriority: high\n\nPlease review and confirm. No support ticket has been created yet.",
+    "sources": [],
+    "tools": [
+      "create_ticket_draft"
+    ],
+    "seconds": 3.0,
+    "model": "gemini-3.5-flash-lite",
+    "asked_at": "2026-12-26 16:04 UTC",
+    "problems": []
+  }
+]

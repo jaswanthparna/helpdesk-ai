@@ -27,7 +27,47 @@ def read_timeout(
     return value
 
 
-def create_chat_model() -> ChatGoogleGenerativeAI:
+DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+
+
+def build_model(
+    model_name: str,
+    **options,
+):
+    """
+    Create a Gemini model that switches to a second model
+    when the first one is overloaded or unavailable.
+    """
+
+    fallback_name = os.getenv(
+        "GEMINI_FALLBACK_MODEL",
+        DEFAULT_FALLBACK_MODEL,
+    ).strip()
+
+    names = [model_name]
+
+    if fallback_name and fallback_name != model_name:
+
+        names.append(fallback_name)
+
+    models = [
+        ChatGoogleGenerativeAI(
+            model=name,
+            vertexai=False,
+            max_retries=1,
+            **options,
+        )
+        for name in names
+    ]
+
+    if len(models) == 1:
+
+        return models[0]
+
+    return models[0].with_fallbacks(models[1:])
+
+
+def create_chat_model():
 
     load_dotenv()
 
@@ -51,12 +91,11 @@ def create_chat_model() -> ChatGoogleGenerativeAI:
             "GOOGLE_API_KEY is not configured."
         )
 
-    return ChatGoogleGenerativeAI(
-        model=model_name,
+    return build_model(
+        model_name,
         google_api_key=api_key,
-        vertexai=False,
         timeout=read_timeout(
-            "GEMINI_CHAT_TIMEOUT_SECONDS"
+            "GEMINI_CHAT_TIMEOUT_SECONDS",
+            12.0,
         ),
-        max_retries=1,
     )

@@ -48,6 +48,10 @@ def build_mcp_connection(
         "FASTMCP_MASK_ERROR_DETAILS"
     ] = "true"
 
+    child_env["FASTMCP_SHOW_SERVER_BANNER"] = "false"
+
+    child_env["FASTMCP_LOG_LEVEL"] = "WARNING"
+
     return {
         "transport": "stdio",
         "command": sys.executable,
