@@ -47,6 +47,28 @@ The database, demo data and policies are set up automatically.
 To ask by voice, press the microphone in the message box, speak, and send. The
 transcript appears in the chat and the answer is read aloud.
 
+## Screenshots
+
+Captured on 27 December 2026 from a fresh clone started with Docker.
+
+**Policy answer with its source, and an employee record read through MCP**
+
+![Policy answer citing the Annual Leave Policy, then the leave balance for E102](docs/screenshots/policy-and-records.png)
+
+**Voice: the spoken question is transcribed and the answer is read aloud**
+
+This automated capture played a recorded question into the browser microphone.
+
+![Transcribed voice question with an audio answer](docs/screenshots/voice.png)
+
+**Guardrails: a blocked injection, a denied record and an off-topic question**
+
+![Three requests refused by different guardrails](docs/screenshots/guardrails.png)
+
+**Ticket: the phone number is redacted and the employee approves the draft**
+
+![Ticket draft with a redacted phone number, then the created ticket](docs/screenshots/ticket-created.png)
+
 ## How it works
 
 ```mermaid
@@ -161,6 +183,8 @@ uv run pytest tests/integration
   tokens and passwords. It does not detect names or addresses.
 - A policy answer makes several Gemini calls, so it takes noticeably longer than
   an employee lookup.
+- Gemini speed and network problems affect the agent. If both models cannot be
+  reached, it says it is temporarily unavailable instead of guessing.
 - There is no limit on failed sign-in attempts. Do not expose this demo publicly.
 - Voice input is English only.
 
